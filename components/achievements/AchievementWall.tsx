@@ -84,7 +84,14 @@ const AchievementWall = () => {
         const fetchedAchievements = await AchievementDBModal.get();
 
         console.log('Fetched Achievements:', fetchedAchievements);
-
+		console.log(
+		  'Achievement status:',
+		  fetchedAchievements.map((a: any) => ({
+			id: a.achievement_id || a.id,
+			name: a.name,
+			completed: a.completed,
+		  }))
+		);
         if (Array.isArray(fetchedAchievements)) {
           setAchievements(fetchedAchievements);
         } else {
