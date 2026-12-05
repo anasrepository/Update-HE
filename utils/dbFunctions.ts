@@ -38,6 +38,7 @@ async function dropall(): Promise<void>{
 
 
 class AchievementDBModal {
+/* commenting for a while 5th dec 2026
   static async get(filter?: Filter<Achievement>): Promise<Achievement[]> {
     let params = filter && Object.keys(filter).length > 0
                   ? '?filters=' + encodeURIComponent(JSON.stringify(filter))
@@ -53,6 +54,87 @@ const rawResult = await axios.get(`${apiUrl}/api/users/${userId}/achievements${p
 
 
   }
+  */
+  //////////////////////////////////////
+  // new code pasted on 5th Dec 2026
+  static async get(filter?: Filter<Achievement>): Promise<Achievement[]> {
+  try {
+    const apiUrl = await API_URL();
+    const userId = await getUserId();
+
+    if (!userId) {
+      console.error('AchievementDBModal: No user ID available');
+      return [];
+    }
+
+    const params = filter && Object.keys(filter).length > 0
+      ? '?filters=' + encodeURIComponent(JSON.stringify(filter))
+      : '';
+
+    // 1. Fetch all available achievements
+    const allResponse = await axios.get(
+      `${apiUrl}/api/users/${userId}/achievements${params}`
+    );
+
+    // 2. Fetch achievements earned by current user
+    const earnedResponse = await axios.get(
+      `${apiUrl}/api/users/${userId}/achievements/users/${userId}`
+    );
+
+    // 3. Extract arrays from responses
+    const extractArray = (response: any): any[] => {
+      const data = response.data;
+
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data?.data)) return data.data;
+
+      return [];
+    };
+
+    const allAchievements = extractArray(allResponse);
+    const earnedAchievements = extractArray(earnedResponse);
+
+    console.log('All Achievements:', allAchievements);
+    console.log('Earned Achievements:', earnedAchievements);
+
+    // 4. Create a set of earned achievement IDs
+    const earnedIds = new Set(
+      earnedAchievements.map((item: any) =>
+        Number(item.achievement_id ?? item.id)
+      )
+    );
+
+    // 5. Combine achievements with completion status
+    const mergedAchievements = allAchievements.map((achievement: any) => {
+      const achievementId = Number(
+        achievement.achievement_id ?? achievement.id
+      );
+
+      const earnedRecord = earnedAchievements.find((item: any) =>
+        Number(item.achievement_id ?? item.id) === achievementId
+      );
+
+      return {
+        ...achievement,
+        id: achievementId,
+        title: achievement.name,
+        category: achievement.type,
+        completed: earnedIds.has(achievementId),
+        achieved_at: earnedRecord?.achieved_at ?? null
+      };
+    });
+
+    console.log('Merged Achievements:', mergedAchievements);
+
+    return mergedAchievements as Achievement[];
+
+  } catch (error) {
+    console.error('AchievementDBModal.get error:', error);
+    throw error;
+  }
+}
+  
+  //////////////////////////////////////
   static async update(payload: Partial<Achievement>): Promise<void>{
     // Only the completed and progress properties may be updated. the progress may only rise too 100
 
